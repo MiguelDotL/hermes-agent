@@ -1,0 +1,43 @@
+# Hermes Agent (fork) — Claude-subscription instance.
+#
+# Runs the agent DIRECTLY on Miguel's Claude subscription via Hermes' native
+# Anthropic OAuth path (Bearer auth + Claude Code identity headers + the
+# `mcp__` billing-classifier workaround that keeps usage on the plan allowance
+# instead of the extra-usage/overage lane). No api-key billing, no wrapper
+# middleman — hits api.anthropic.com directly.
+#
+# This is SEPARATE from the homelab `hermes` container (which runs on the local
+# Ollama GPU model). Distinct container name, data dir, and host port so the two
+# never collide.
+#
+# Auth: drop a long-lived OAuth token into /opt/data/.env as
+#   CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat-...
+# Mint it on a machine with Claude Code logged in:  `claude setup-token`
+#
+# Image is pinned to the same digest as the running homelab `hermes` container.
+# Bump deliberately; don't float `:latest`.
+services:
+  hermes-claude:
+    image: nousresearch/hermes-agent@sha256:5c83f2b25058c3b28ddaa72fb67d571341639e9d813d72aff9e2ad10a8ee8c68
+    container_name: hermes-claude
+    restart: unless-stopped
+    command: gateway run
+    ports:
+      - "127.0.0.1:9120:9119"   # loopback only; tunnel for remote access
+    environment:
+      TERMINAL_ENV: "local"
+      HERMES_MAX_ITERATIONS: "30"
+      GATEWAY_ALLOW_ALL_USERS: "false"
+      TZ: "UTC"
+    volumes:
+      - /mnt/apps/appdata/hermes-claude:/opt/data
+    mem_limit: 2g
+    cpus: 1.5
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
